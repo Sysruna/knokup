@@ -1,0 +1,24 @@
+{
+  "name": "knokup",
+  "version": "0.1.0",
+  "status": "public",
+  "layer": "hitl",
+  "repository": "https://github.com/Sysruna/knokup",
+  "license": "Apache-2.0",
+  "summary": "Multi-channel HITL approval and zero-trace one-shot 2FA/OTP/CAPTCHA broker.",
+  "interfaces": [
+    "http",
+    "mcp"
+  ],
+  "healthPath": "/health",
+  "authModes": [
+    "bearer",
+    "ufq-id"
+  ],
+  "mcpTools": [
+    "knokup_request_approval",
+    "knokup_request_input",
+    "knokup_status",
+    "knokup_cancel"
+  ]
+}

@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "knokup"
+version = "0.1.0"
+description = "Multi-channel HITL approval & one-shot 2FA/OTP/CAPTCHA broker for AI agents — knock the human, get a 1-Tap decision or ephemeral input, leave zero trace."
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.10"
+dependencies = ["cryptography>=50.0.0"]
+
+[project.scripts]
+knokup = "knokup.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["knokup*"]

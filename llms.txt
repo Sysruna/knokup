@@ -1,0 +1,6 @@
+# knokup
+
+> Multi-channel HITL approval & one-shot 2FA/OTP/CAPTCHA broker for AI agents — knock the human, get a 1-Tap decision or ephemeral input, leave zero trace.
+
+- [README.md](https://github.com/Sysruna/knokup/blob/main/README.md)
+- [manifest/sysruna-service.json](https://github.com/Sysruna/knokup/blob/main/manifest/sysruna-service.json)
