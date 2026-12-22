@@ -11,10 +11,10 @@ from .broker import KnokupBroker
 from .errors import KnokupError
 
 TOOLS: List[Dict[str, Any]] = [
-    {"name": "knokup_request_approval", "description": "Create a 1-Tap human approval request (fail-closed TTL).", "inputSchema": {"type": "object", "properties": {"prompt": {"type": "string"}, "risk": {"type": "string", "enum": ["low", "medium", "high"]}}, "required": ["prompt"], "additionalProperties": False}},
-    {"name": "knokup_request_input", "description": "Create a zero-trace one-shot OTP/2FA/CAPTCHA input request.", "inputSchema": {"type": "object", "properties": {"kind": {"type": "string", "enum": ["otp", "2fa", "captcha", "text"]}, "prompt": {"type": "string"}}, "required": ["kind", "prompt"], "additionalProperties": False}},
-    {"name": "knokup_status", "description": "Check request status without exposing sensitive values.", "inputSchema": {"type": "object", "properties": {"requestId": {"type": "string"}}, "required": ["requestId"], "additionalProperties": False}},
-    {"name": "knokup_cancel", "description": "Cancel and wipe a pending request.", "inputSchema": {"type": "object", "properties": {"requestId": {"type": "string"}}, "required": ["requestId"], "additionalProperties": False}},
+    {"name": "knokup_request_approval", "description": "Create a 1-Tap human approval request (fail-closed TTL).", "annotations": {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": True}, "inputSchema": {"type": "object", "properties": {"prompt": {"type": "string"}, "risk": {"type": "string", "enum": ["low", "medium", "high"]}}, "required": ["prompt"], "additionalProperties": False}},
+    {"name": "knokup_request_input", "description": "Create a zero-trace one-shot OTP/2FA/CAPTCHA input request.", "annotations": {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": True}, "inputSchema": {"type": "object", "properties": {"kind": {"type": "string", "enum": ["otp", "2fa", "captcha", "text"]}, "prompt": {"type": "string"}}, "required": ["kind", "prompt"], "additionalProperties": False}},
+    {"name": "knokup_status", "description": "Check request status without exposing sensitive values.", "annotations": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False}, "inputSchema": {"type": "object", "properties": {"requestId": {"type": "string"}}, "required": ["requestId"], "additionalProperties": False}},
+    {"name": "knokup_cancel", "description": "Cancel and wipe a pending request.", "annotations": {"readOnlyHint": False, "destructiveHint": True, "idempotentHint": True, "openWorldHint": False}, "inputSchema": {"type": "object", "properties": {"requestId": {"type": "string"}}, "required": ["requestId"], "additionalProperties": False}},
 ]
 
 
