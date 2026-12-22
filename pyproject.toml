@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "knokup"
-version = "0.1.0"
+version = "0.2.2"
 description = "Multi-channel HITL approval & one-shot 2FA/OTP/CAPTCHA broker for AI agents — knock the human, get a 1-Tap decision or ephemeral input, leave zero trace."
 readme = "README.md"
 license = { text = "Apache-2.0" }

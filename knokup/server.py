@@ -11,6 +11,7 @@ from typing import Any, Callable, Dict, Optional, Tuple
 from . import __version__
 from .broker import KnokupBroker
 from .errors import KnokupError
+from .mcp_server import KnokupMCPServer
 
 REQ_RE = re.compile(r"^/v1/requests/([^/]+)$")
 ACT_RE = re.compile(r"^/v1/requests/([^/]+)/(decide|consume|cancel)$")
@@ -19,7 +20,10 @@ ACT_RE = re.compile(r"^/v1/requests/([^/]+)/(decide|consume|cancel)$")
 def build_manifest() -> Dict[str, Any]:
     return {
         "name": "knokup",
+        "service_urn": f"urn:x-sysruna:adapter:sysruna/knokup@{__version__}",
         "version": __version__,
+        "contracts_version": "0.2.2",
+        "mcp_protocol_version": "2026-07-28",
         "status": "public",
         "layer": "hitl",
         "repository": "https://github.com/Sysruna/knokup",
@@ -27,7 +31,8 @@ def build_manifest() -> Dict[str, Any]:
         "summary": "Multi-channel HITL approval and zero-trace one-shot 2FA/OTP/CAPTCHA broker.",
         "interfaces": ["http", "mcp"],
         "healthPath": "/health",
-        "authModes": ["bearer", "ufq-id"],
+        "mcpEndpoint": "/mcp",
+        "authModes": ["bearer", "ufq-id", "oauth2.1"],
         "mcpTools": ["knokup_request_approval", "knokup_request_input", "knokup_status", "knokup_cancel"],
     }
 
@@ -38,6 +43,7 @@ class _KnokupServer(ThreadingHTTPServer):
 
     def __init__(self, addr: Tuple[str, int], handler_cls, broker: KnokupBroker, *, api_token: Optional[str] = None, ufq_verifier: Optional[Callable[[str, str], bool]] = None):
         self.broker = broker
+        self.mcp = KnokupMCPServer(broker)
         self.api_token = api_token
         self.ufq_verifier = ufq_verifier
         super().__init__(addr, handler_cls)
@@ -91,6 +97,24 @@ class KnokupHandler(BaseHTTPRequestHandler):
                 return
             if method == "GET" and path == "/.well-known/sysruna-service.json":
                 self._send(200, build_manifest())
+                return
+            if method == "GET" and path == "/.well-known/oauth-protected-resource":
+                proto = (self.headers.get("X-Forwarded-Proto") or "http").split(",", 1)[0].strip()
+                host = (self.headers.get("Host") or "localhost").strip()
+                self._send(200, {
+                    "resource": f"{proto}://{host}",
+                    "bearer_methods_supported": ["header"],
+                    "scopes_supported": ["knokup:request", "knokup:status"],
+                    "mcp_protocol_version": "2026-07-28",
+                    "resource_documentation": "https://github.com/Sysruna/knokup",
+                })
+                return
+            if method == "POST" and path == "/mcp":
+                b = self._read_json()
+                if b.get("method") != "server/discover":
+                    self._check_auth()
+                resp = self.server.mcp.handle_message(b)
+                self._send(200, resp or {"jsonrpc": "2.0", "result": None})
                 return
             if method == "POST" and path == "/v1/requests":
                 self._check_auth()
