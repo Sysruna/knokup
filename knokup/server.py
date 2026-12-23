@@ -12,6 +12,10 @@ from . import __version__
 from .broker import KnokupBroker
 from .errors import KnokupError
 from .mcp_server import KnokupMCPServer
+from .share import ShareApprovalStore
+
+SHARE_GET_RE = re.compile(r"^/v1/approvals/(shreq_[^/]+)$")
+SHARE_ACT_RE = re.compile(r"^/v1/approvals/(shreq_[^/]+)/(decide|consume)$")
 
 REQ_RE = re.compile(r"^/v1/requests/([^/]+)$")
 ACT_RE = re.compile(r"^/v1/requests/([^/]+)/(decide|consume|cancel)$")
@@ -33,7 +37,7 @@ def build_manifest() -> Dict[str, Any]:
         "healthPath": "/health",
         "mcpEndpoint": "/mcp",
         "authModes": ["bearer", "ufq-id", "oauth2.1"],
-        "mcpTools": ["knokup_request_approval", "knokup_request_input", "knokup_status", "knokup_cancel"],
+        "mcpTools": ["knokup_request_approval", "knokup_request_input", "knokup_status", "knokup_cancel", "knokup_create_share_approval", "knokup_decide_share_approval"],
     }
 
 
@@ -43,7 +47,8 @@ class _KnokupServer(ThreadingHTTPServer):
 
     def __init__(self, addr: Tuple[str, int], handler_cls, broker: KnokupBroker, *, api_token: Optional[str] = None, ufq_verifier: Optional[Callable[[str, str], bool]] = None):
         self.broker = broker
-        self.mcp = KnokupMCPServer(broker)
+        self.share_store = ShareApprovalStore()
+        self.mcp = KnokupMCPServer(broker, share_store=self.share_store)
         self.api_token = api_token
         self.ufq_verifier = ufq_verifier
         super().__init__(addr, handler_cls)
@@ -118,6 +123,50 @@ class KnokupHandler(BaseHTTPRequestHandler):
                     self._check_auth()
                 resp = self.server.mcp.handle_message(b)
                 self._send(200, resp or {"jsonrpc": "2.0", "result": None})
+                return
+            if method == "POST" and path == "/v1/approvals/share":
+                self._check_auth()
+                b = self._read_json()
+                self._send(201, self.server.share_store.create(b))
+                return
+            if method == "GET" and path == "/v1/approvals/pending":
+                self._check_auth()
+                qs = self.path.split("?", 1)[1] if "?" in self.path else ""
+                owner_id = None
+                for pair in qs.split("&"):
+                    if pair.startswith("owner_id="):
+                        owner_id = pair.split("=", 1)[1] or None
+                self._send(200, {"items": self.server.share_store.list_pending(owner_id=owner_id)})
+                return
+            m_sa = SHARE_ACT_RE.match(path)
+            if method == "POST" and m_sa:
+                rid, act = m_sa.group(1), m_sa.group(2)
+                b = self._read_json()
+                if act == "decide":
+                    tok = str(b.get("callback_token") or b.get("callbackToken") or self.headers.get("X-Knokup-Token") or "")
+                    req_tok = bool(tok) or not (self.headers.get("Authorization") or "").lower().startswith("bearer ")
+                    if not req_tok:
+                        self._check_auth()
+                    res = self.server.share_store.decide(
+                        rid,
+                        decision=str(b.get("decision") or ""),
+                        callback_token=tok,
+                        require_callback_token=req_tok,
+                        approved_payload=b.get("approved_payload"),
+                        approved_artifact_ids=b.get("approved_artifact_ids"),
+                        vestmd_receipt_digest=b.get("vestmd_receipt_digest"),
+                    )
+                    self._send(200, res)
+                    return
+                self._check_auth()
+                self._send(200, self.server.share_store.consume(rid))
+                return
+            m_sg = SHARE_GET_RE.match(path)
+            if method == "GET" and m_sg:
+                self._check_auth()
+                qs = self.path.split("?", 1)[1] if "?" in self.path else ""
+                owner_view = "view=public" not in qs
+                self._send(200, self.server.share_store.get(m_sg.group(1), owner_view=owner_view))
                 return
             if method == "POST" and path == "/v1/requests":
                 self._check_auth()

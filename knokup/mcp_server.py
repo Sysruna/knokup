@@ -9,18 +9,22 @@ from typing import Any, Dict, List, Optional, TextIO
 from . import __version__
 from .broker import KnokupBroker
 from .errors import KnokupError
+from .share import ShareApprovalStore
 
 TOOLS: List[Dict[str, Any]] = [
     {"name": "knokup_request_approval", "description": "Create a 1-Tap human approval request (fail-closed TTL).", "annotations": {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": True}, "inputSchema": {"type": "object", "properties": {"prompt": {"type": "string"}, "risk": {"type": "string", "enum": ["low", "medium", "high"]}}, "required": ["prompt"], "additionalProperties": False}},
     {"name": "knokup_request_input", "description": "Create a zero-trace one-shot OTP/2FA/CAPTCHA input request.", "annotations": {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": True}, "inputSchema": {"type": "object", "properties": {"kind": {"type": "string", "enum": ["otp", "2fa", "captcha", "text"]}, "prompt": {"type": "string"}}, "required": ["kind", "prompt"], "additionalProperties": False}},
     {"name": "knokup_status", "description": "Check request status without exposing sensitive values.", "annotations": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False}, "inputSchema": {"type": "object", "properties": {"requestId": {"type": "string"}}, "required": ["requestId"], "additionalProperties": False}},
     {"name": "knokup_cancel", "description": "Cancel and wipe a pending request.", "annotations": {"readOnlyHint": False, "destructiveHint": True, "idempotentHint": True, "openWorldHint": False}, "inputSchema": {"type": "object", "properties": {"requestId": {"type": "string"}}, "required": ["requestId"], "additionalProperties": False}},
+    {"name": "knokup_create_share_approval", "description": "Create a one-shot cross-room share approval request bound by RFC 8785 JCS digest.", "annotations": {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": True}, "inputSchema": {"type": "object", "properties": {"agent_id": {"type": "string"}, "owner_id": {"type": "string"}, "source_room_id": {"type": "string"}, "target_room_id": {"type": "string"}, "proposed_payload": {"type": "string"}}, "required": ["agent_id", "owner_id", "source_room_id", "target_room_id", "proposed_payload"]}},
+    {"name": "knokup_decide_share_approval", "description": "Approve, modify, or deny a pending cross-room share request.", "annotations": {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": False}, "inputSchema": {"type": "object", "properties": {"request_id": {"type": "string"}, "decision": {"type": "string", "enum": ["approved", "modified", "denied"]}, "callback_token": {"type": "string"}, "approved_payload": {"type": "string"}, "approved_artifact_ids": {"type": "array", "items": {"type": "string"}}}, "required": ["request_id", "decision"]}},
 ]
 
 
 class KnokupMCPServer:
-    def __init__(self, broker: KnokupBroker):
+    def __init__(self, broker: KnokupBroker, share_store: Optional[ShareApprovalStore] = None):
         self.broker = broker
+        self.share_store = share_store or ShareApprovalStore()
 
     def handle_message(self, msg: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         mid = msg.get("id")
@@ -66,6 +70,11 @@ class KnokupMCPServer:
                     res = self.broker.status(str(args["requestId"]))
                 elif name == "knokup_cancel":
                     res = self.broker.cancel(str(args["requestId"]))
+                elif name == "knokup_create_share_approval":
+                    res = self.share_store.create(args)
+                    res.pop("callback_token", None)
+                elif name == "knokup_decide_share_approval":
+                    res = self.share_store.decide(str(args["request_id"]), decision=str(args["decision"]), callback_token=str(args.get("callback_token") or ""), approved_payload=args.get("approved_payload"), approved_artifact_ids=args.get("approved_artifact_ids"))
                 else:
                     raise KnokupError(f"Unknown tool: {name}", 404, "unknown_tool")
                 return {"jsonrpc": "2.0", "id": mid, "result": {"content": [{"type": "text", "text": json.dumps(res)}], "isError": False}}
