@@ -42,3 +42,7 @@ This repository is part of the modular, standalone-first **[Sysruna](https://git
 ## RFC-001 (v2) Compatibility (`v0.3.0`)
 
 RFC-001 (v2) cross-room share approval broker (`knokup/share.py`, `POST /v1/approvals/share`, `GET /v1/approvals/pending`, `POST /v1/approvals/{id}/{decide,consume}`, text edit & artifact subset filtering, zero-leak `BREFIN_URL` push, MCP tools).
+
+---
+
+Homepage: https://www.sysruna.com
