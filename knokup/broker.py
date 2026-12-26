@@ -124,6 +124,11 @@ class KnokupBroker:
         session_id: str = "default",
         ttl_seconds: Optional[int] = None,
         batch_id: Optional[str] = None,
+        risk_level: Optional[str] = None,
+        target: Optional[str] = None,
+        impact: Optional[str] = None,
+        rollback: Optional[str] = None,
+        approval_id: Optional[str] = None,
     ) -> Dict[str, Any]:
         if kind not in VALID_KINDS:
             raise KnokupError(f"Invalid kind: {kind}", 400, "invalid_kind")
@@ -146,6 +151,17 @@ class KnokupBroker:
             csrf_token_hash=sha256_hex(csrf_tok),
             batch_id=batch_id,
             created_at=now,
+            extra_meta={
+                k: v
+                for k, v in (
+                    ("riskLevel", str(risk_level).upper() if risk_level else ("L3" if risk == "high" else ("L2" if risk == "medium" else "L1"))),
+                    ("target", str(target)[:200] if target else None),
+                    ("impact", str(impact)[:300] if impact else None),
+                    ("rollback", str(rollback)[:300] if rollback else None),
+                    ("approvalId", str(approval_id).strip() if approval_id else (f"ap_{rid[4:]}" if (risk == "high" or str(risk_level or "").upper() == "L3") else None)),
+                )
+                if v is not None
+            },
         )
         with self._lock:
             self._requests[rid] = rec
@@ -259,6 +275,7 @@ class KnokupBroker:
                 "sensitive": rec.sensitive,
                 "sessionId": rec.session_id,
                 "batchId": rec.batch_id,
+                **rec.extra_meta,
                 "status": rec.status,
                 "decision": rec.decision,
                 "hasEncryptedValue": rec._ciphertext is not None,

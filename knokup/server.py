@@ -179,6 +179,11 @@ class KnokupHandler(BaseHTTPRequestHandler):
                     session_id=str(b.get("sessionId") or "default"),
                     ttl_seconds=b.get("ttlSeconds"),
                     batch_id=b.get("batchId"),
+                    risk_level=b.get("riskLevel") or b.get("risk_level"),
+                    target=b.get("target"),
+                    impact=b.get("impact"),
+                    rollback=b.get("rollback"),
+                    approval_id=b.get("approvalId") or b.get("approval_id"),
                 )
                 self._send(201, res)
                 return
