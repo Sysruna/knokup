@@ -1,0 +1,19 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "com.sysruna/knokup",
+  "title": "Sysruna knokup",
+  "description": "Multi-channel HITL approval and zero-trace one-shot 2FA/OTP/CAPTCHA broker.",
+  "version": "0.3.0",
+  "websiteUrl": "https://www.sysruna.com/oss/knokup",
+  "repository": {
+    "url": "https://github.com/Sysruna/knokup",
+    "source": "github",
+    "id": "1505381615"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "http://127.0.0.1:8793/mcp"
+    }
+  ]
+}

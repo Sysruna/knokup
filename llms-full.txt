@@ -1,0 +1,170 @@
+# Sysruna/knokup — Full LLM Context Bundle
+
+
+# === FILE: llms.txt ===
+
+# knokup
+
+> Multi-channel HITL approval & one-shot 2FA/OTP/CAPTCHA broker for AI agents — knock the human, get a 1-Tap decision or ephemeral input, leave zero trace.
+
+- [README.md](https://github.com/Sysruna/knokup/blob/main/README.md)
+- [manifest/sysruna-service.json](https://github.com/Sysruna/knokup/blob/main/manifest/sysruna-service.json)
+
+## RFC-001 (v2) — v0.3.0
+- RFC-001 (v2) cross-room share approval broker (`knokup/share.py`, `POST /v1/approvals/share`, `GET /v1/approvals/pending`, `POST /v1/approvals/{id}/{decide,consume}`, text edit & artifact subset filtering, zero-leak `BREFIN_URL` push, MCP tools).
+
+## Agent Quickstart & Machine Discovery
+- **Manifest**: [`manifest/sysruna-service.json`](./manifest/sysruna-service.json) (HTTP: `GET /.well-known/sysruna-service.json`)
+- **Agent Guide**: [`AGENTS.md`](./AGENTS.md)
+- **Contracts**: Byte-pinned Draft 2020-12 `v0.2.2` (`python3 tools/verify_contracts.py`)
+- **Protocol**: Stateless MCP `2026-07-28` (`POST /mcp`) · MCP tools: `knokup_request_approval`, `knokup_request_input`, `knokup_status`, `knokup_cancel`
+- **Auth & ToS**: `authModes`: `bearer, ufq-id` (Tier 0 `browser-cookie`/`session-scrape`/`oauth-proxy` blocked with RFC 9457 `403`)
+- **Ecosystem Onboarding**:
+  - Multi-module planner: [`Sysruna/ereon`](https://github.com/Sysruna/ereon) (`GET /v1/onboarding/capabilities`, `POST /v1/onboarding/recommend`)
+  - Agent docking planner: [`Sysruna/syncdok`](https://github.com/Sysruna/syncdok) (`GET /api/onboarding/capabilities`, `POST /api/onboarding/recommend`)
+
+
+# === FILE: AGENTS.md ===
+
+# AGENTS.md — Sysruna/knokup
+
+Machine-readable guide for AI coding & integration agents working with `Sysruna/knokup` (`v0.3.0`, Apache-2.0, interfaces: `http, mcp`).
+
+## Discovery & Surface
+- `manifest/sysruna-service.json` — Machine-readable service manifest (`contracts_version: 0.2.2`, layer: `hitl`)
+- `llms.txt` — LLM/agent discovery index
+- `GET /health` — Liveness probe
+- `POST /mcp` — Stateless MCP `2026-07-28` (`tools/list`: knokup_request_approval, knokup_request_input, knokup_status, knokup_cancel)
+- Ecosystem Onboarding: `GET /v1/onboarding/capabilities` (`Sysruna/ereon`) · `GET /api/onboarding/capabilities` (`Sysruna/syncdok`)
+
+## Hard Rules
+- **Immutable Contracts**: Never modify `schemas/contracts/*` or `contracts.lock.json` (`0.2.2`).
+- **ToS Compliance**: Tier 0 (`browser-cookie`, `session-scrape`, `oauth-proxy`) is strictly prohibited across all Sysruna modules.
+- **Zero-Secret Hygiene**: Never commit tokens, private IPs, or local credentials.
+- **Fail-Closed & DCO**: Default to safe denial on unknown inputs; commit with `git commit -s` (`Signed-off-by:`).
+
+## Local Verification
+```bash
+python3 tools/verify_contracts.py
+python3 -m unittest discover -s tests -v
+```
+
+
+# === FILE: README.md ===
+
+<p align="center">
+  <img src="./assets/banner.svg" alt="knokup — 1-Tap HITL & Zero-Trace OTP Broker" width="100%" />
+</p>
+
+<p align="center">
+  <a href="https://github.com/Sysruna/knokup/actions/workflows/ci.yml"><img src="https://github.com/Sysruna/knokup/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/Sysruna/knokup/releases/tag/v0.3.0"><img src="https://img.shields.io/badge/Release-v0.3.0-6366f1?style=flat-square" alt="Release v0.3.0" /></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-3b82f6?style=flat-square" alt="Apache-2.0" /></a>
+  <a href="./llms.txt"><img src="https://img.shields.io/badge/AI%20Index-llms.txt-22d3ee?style=flat-square" alt="llms.txt" /></a>
+  <a href="https://www.sysruna.com/oss/knokup"><img src="https://img.shields.io/badge/Portal-sysruna.com%2Foss%2Fknokup-0ea5e9?style=flat-square" alt="Portal" /></a>
+</p>
+
+# knokup
+
+[Korean (`README.ko.md`)](./README.ko.md) · [Agent Spec (`llms.txt`)](./llms.txt) · [Full Context (`llms-full.txt`)](./llms-full.txt) · [Showcase](https://www.sysruna.com/oss/knokup)
+
+> **Multi-channel HITL approval & one-shot 2FA/OTP/CAPTCHA broker for AI agents** — knock the human, get a 1-Tap decision or ephemeral input, leave zero trace.
+
+[![CI](https://github.com/Sysruna/knokup/actions/workflows/ci.yml/badge.svg)](https://github.com/Sysruna/knokup/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
+
+## Why `knokup`?
+
+When an AI agent hits a high-stakes step (payment, deletion, outbound send, 2FA, OTP, CAPTCHA), `knokup` pauses the action, knocks the human across pluggable channels (webhook, Web Push, Telegram/Discord, EreOn UI card), and cleans up completely:
+
+- **1-Tap approve / deny / edit**: risk-tiered (`low`/`medium`/`high`) with optional `batchId` grouping to prevent approval fatigue.
+- **Fail-closed TTL**: unanswered requests automatically expire to `denied`.
+- **Zero-trace ephemeral input**: OTP/2FA/CAPTCHA payloads are encrypted with `AES-256-GCM` in memory, returned once via `consume`, and **immediately zero-wiped**.
+- **Anti-replay & zero-leak**: single-use signed callback tokens, optional CSRF verification, `hmac.compare_digest` checks, sliding-window rate limits, and zero-leak audit logs.
+- **Ecosystem boundaries**: relies on [`Sysruna/ufq-id`](https://github.com/Sysruna/ufq-id) for caller identity, [`Sysruna/vestmd`](https://github.com/Sysruna/vestmd) for policy decisions, and [`Sysruna/safedok`](https://github.com/Sysruna/safedok) for persistent secrets (never stored in `knokup`).
+
+## Quickstart & Tests
+
+```bash
+pip install -r requirements.txt
+python3 -m py_compile knokup/*.py tests/*.py
+python3 -m unittest discover -s tests -v
+knokup serve --host 127.0.0.1 --port 8793
+```
+
+## License
+
+Licensed under the [Apache License 2.0](LICENSE).
+
+<!-- sysruna-ecosystem-v022 -->
+## Sysruna Agent-Native Control Plane (31 Modular Repositories)
+
+Every module in the **[Sysruna](https://github.com/Sysruna)** ecosystem is **100% standalone**, vendor-neutral, licensed under **Apache-2.0**, and shares **byte-pinned `v0.2.2` Draft 2020-12 JSON Schema contracts**, **RFC 9457 Problem Details**, and **stateless MCP `2026-07-28`**. Compose any subset independently or orchestrate **29 registered downstream services** behind [`Sysruna/ereon`](https://github.com/Sysruna/ereon) (`factscan` incubates Stage-1 inside `siftdex`).
+
+- **Identity & Secrets**: [`ufq-id`](https://github.com/Sysruna/ufq-id) · [`safedok`](https://github.com/Sysruna/safedok) · [`sigpass`](https://github.com/Sysruna/sigpass)
+- **Governance, Evaluation, Grants & Discovery**: [`rolemd`](https://github.com/Sysruna/rolemd) · [`vestmd`](https://github.com/Sysruna/vestmd) · [`agentapis`](https://github.com/Sysruna/agentapis) · [`toolskim`](https://github.com/Sysruna/toolskim) · [`gorigate`](https://github.com/Sysruna/gorigate) · [`spanproof`](https://github.com/Sysruna/spanproof) · [`seednow`](https://github.com/Sysruna/seednow) · [`factscan`](https://github.com/Sysruna/factscan)
+- **Memory, Kinship & Routing**: [`memseal`](https://github.com/Sysruna/memseal) · [`wayve`](https://github.com/Sysruna/wayve) · [`fromfive`](https://github.com/Sysruna/fromfive) · [`folkdex`](https://github.com/Sysruna/folkdex)
+- **Execution, Browser, Voice, KVM, Spatial & Alerts**: [`kaged`](https://github.com/Sysruna/kaged) · [`leowser`](https://github.com/Sysruna/leowser) · [`clearsip`](https://github.com/Sysruna/clearsip) · [`knokup`](https://github.com/Sysruna/knokup) · [`brefin`](https://github.com/Sysruna/brefin) · [`cellvane`](https://github.com/Sysruna/cellvane) · [`siftdex`](https://github.com/Sysruna/siftdex) · [`keyhelm`](https://github.com/Sysruna/keyhelm) · [`tiltmo`](https://github.com/Sysruna/tiltmo)
+- **Orchestration, Stage, Intents, Intake & Settlement**: [`ereon`](https://github.com/Sysruna/ereon) · [`syncdok`](https://github.com/Sysruna/syncdok) · [`relaypad`](https://github.com/Sysruna/relaypad) · [`vroker`](https://github.com/Sysruna/vroker) · [`mimeroom`](https://github.com/Sysruna/mimeroom) · [`podtap`](https://github.com/Sysruna/podtap) · [`askbay`](https://github.com/Sysruna/askbay)
+
+Indexes: [Portal (`www.sysruna.com/oss`)](https://www.sysruna.com/oss) · [Org Profile](https://github.com/Sysruna) · [OSS Benchmarks](https://github.com/Sysruna/.github/blob/main/docs/OSS_BENCHMARKS.md) · [`llms.txt`](https://www.sysruna.com/llms.txt) · [`llms-full.txt`](https://www.sysruna.com/llms-full.txt)
+<!-- /sysruna-ecosystem-v022 -->
+
+## RFC-001 (v2) Compatibility (`v0.3.0`)
+
+RFC-001 (v2) cross-room share approval broker (`knokup/share.py`, `POST /v1/approvals/share`, `GET /v1/approvals/pending`, `POST /v1/approvals/{id}/{decide,consume}`, text edit & artifact subset filtering, zero-leak `BREFIN_URL` push, MCP tools).
+
+---
+
+Homepage: https://www.sysruna.com
+
+
+# === FILE: manifest/sysruna-service.json ===
+
+{
+  "name": "knokup",
+  "version": "0.3.0",
+  "status": "public",
+  "layer": "hitl",
+  "repository": "https://github.com/Sysruna/knokup",
+  "license": "Apache-2.0",
+  "summary": "Multi-channel HITL approval and zero-trace one-shot 2FA/OTP/CAPTCHA broker.",
+  "interfaces": [
+    "http",
+    "mcp"
+  ],
+  "healthPath": "/health",
+  "authModes": [
+    "bearer",
+    "ufq-id"
+  ],
+  "mcpTools": [
+    "knokup_request_approval",
+    "knokup_request_input",
+    "knokup_status",
+    "knokup_cancel"
+  ]
+}
+
+
+# === FILE: server.json ===
+
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "com.sysruna/knokup",
+  "title": "Sysruna knokup",
+  "description": "Multi-channel HITL approval and zero-trace one-shot 2FA/OTP/CAPTCHA broker.",
+  "version": "0.3.0",
+  "websiteUrl": "https://www.sysruna.com/oss/knokup",
+  "repository": {
+    "url": "https://github.com/Sysruna/knokup",
+    "source": "github",
+    "id": "1505381615"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "http://127.0.0.1:8793/mcp"
+    }
+  ]
+}
